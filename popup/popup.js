@@ -298,6 +298,13 @@ class PopupController {
       return;
     }
 
+    // Clear previous results before starting new extraction
+    this.allLinks = [];
+    this.allTracks = [];
+    this.totalTracks = 0;
+    this.links = [];
+    this.renderAllTracks();
+
     this.showStatus('processing', 'Extracting links...');
     this.showProgress(true);
     this.updateProgress(0, 'Starting extraction...');

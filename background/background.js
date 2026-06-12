@@ -72,8 +72,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     case 'extractBandcampLinks':
       console.log(`[Background] Received extraction request: ${request.tracks?.length || 0} tracks, clientId: ${request.clientId ? 'yes' : 'no'}, trackLinksOnly: ${!!request.trackLinksOnly}`);
 
-      // Mark extraction as running in storage immediately
-      saveExtractionStatus({ running: true, startedAt: Date.now(), totalTracks: request.tracks?.length || 0, linksFound: 0 });
+    // Mark extraction as running in storage immediately
+    saveExtractionStatus({ running: true, startedAt: Date.now(), totalTracks: request.tracks?.length || 0, linksFound: 0 });
+    // Clear old results so stale data from previous playlist doesn't show
+    chrome.storage.local.remove(['soundcloudBandcampLinks', 'soundcloudBandcampTracks', 'soundcloudTotalTracks']).catch(() => {});
 
       extractBandcampLinks(request.tracks, request.playlistTitle, request.clientId, request.trackLinksOnly, request.forceSearch)
         .then(result => {

@@ -5,6 +5,7 @@ class SoundCloudLinkExtractor {
   constructor() {
     this.isExtracting = false;
     this.extractionQueue = [];
+    this.lastExtractedUrl = null; // Track URL to detect SPA navigation
     this.setupMessageListener();
   }
 
@@ -16,6 +17,16 @@ class SoundCloudLinkExtractor {
       }
 
       if (request.action === 'extractLinks') {
+        const currentUrl = window.location.href;
+
+        // Detect SPA navigation: if URL changed since last extraction, reset state
+        if (this.lastExtractedUrl && this.lastExtractedUrl !== currentUrl) {
+          console.log(`[SC-BC] SPA navigation detected: ${this.lastExtractedUrl} → ${currentUrl}`);
+          this.isExtracting = false;
+          this.extractionQueue = [];
+          this.lastExtractedUrl = null;
+        }
+
         if (this.isExtracting) {
           this.extractionQueue.push({ sendResponse, trackLinksOnly: request.trackLinksOnly, forceSearch: request.forceSearch });
           return true;
@@ -103,6 +114,7 @@ class SoundCloudLinkExtractor {
   async extractAllLinks(trackLinksOnly = false, forceSearch = false) {
     if (this.isExtracting) throw new Error('Already extracting');
     this.isExtracting = true;
+    this.lastExtractedUrl = window.location.href; // Lock URL for this extraction
 
     try {
       if (!this.isPlaylistPage()) {
