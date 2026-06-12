@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SoundCloud to Bandcamp Link Extractor",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Find Bandcamp links in SoundCloud playlists. Extracts from track descriptions, purchase links, and metadata using API-level data.",
   "permissions": [
     "activeTab",

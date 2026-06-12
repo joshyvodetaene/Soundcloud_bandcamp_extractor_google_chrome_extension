@@ -17,10 +17,10 @@ class SoundCloudLinkExtractor {
 
       if (request.action === 'extractLinks') {
         if (this.isExtracting) {
-          this.extractionQueue.push({ sendResponse, trackLinksOnly: request.trackLinksOnly });
+          this.extractionQueue.push({ sendResponse, trackLinksOnly: request.trackLinksOnly, forceSearch: request.forceSearch });
           return true;
         }
-        this.extractAllLinks(request.trackLinksOnly)
+        this.extractAllLinks(request.trackLinksOnly, request.forceSearch)
           .then(result => sendResponse({ success: true, links: result.links, allTracks: result.allTracks, totalTracks: result.totalTracks }))
           .catch(error => sendResponse({ success: false, error: error.message }));
         return true;
@@ -100,7 +100,7 @@ class SoundCloudLinkExtractor {
     return null;
   }
 
-  async extractAllLinks(trackLinksOnly = false) {
+  async extractAllLinks(trackLinksOnly = false, forceSearch = false) {
     if (this.isExtracting) throw new Error('Already extracting');
     this.isExtracting = true;
 
@@ -112,7 +112,7 @@ class SoundCloudLinkExtractor {
       const playlistTitle = this.getPlaylistTitle();
       console.log('========================================');
       console.log('[SC-BC] Extracting from:', playlistTitle);
-      console.log(`[SC-BC] Method: window.__sc_hydration + SoundCloud API v2 (trackLinksOnly: ${trackLinksOnly})`);
+      console.log(`[SC-BC] Method: window.__sc_hydration + SoundCloud API v2 (trackLinksOnly: ${trackLinksOnly}, forceSearch: ${forceSearch})`);
       console.log('========================================');
 
       this.broadcast({ type: 'start', message: 'Parsing playlist data…', playlist: playlistTitle });
@@ -141,7 +141,7 @@ class SoundCloudLinkExtractor {
       this.broadcast({ type: 'tracks_found', total: trackData.length });
 
       // Step 4: Send to background for extraction (API v2 or HTML fallback)
-      const bgResult = await this.requestBackgroundExtraction(trackData, playlistTitle, clientId, trackLinksOnly);
+      const bgResult = await this.requestBackgroundExtraction(trackData, playlistTitle, clientId, trackLinksOnly, forceSearch);
       const extractedLinks = bgResult.linksFound || [];
       const allTrackResults = bgResult.allResults || [];
 
@@ -162,7 +162,7 @@ class SoundCloudLinkExtractor {
       this.isExtracting = false;
       if (this.extractionQueue.length > 0) {
         const next = this.extractionQueue.shift();
-        this.extractAllLinks(next.trackLinksOnly || false)
+        this.extractAllLinks(next.trackLinksOnly || false, next.forceSearch || false)
           .then(result => next.sendResponse({ success: true, links: result.links, allTracks: result.allTracks, totalTracks: result.totalTracks }))
           .catch(e => next.sendResponse({ success: false, error: e.message }));
       }
@@ -385,13 +385,14 @@ class SoundCloudLinkExtractor {
     return [...fullTracks, ...stubTracks];
   }
 
-  async requestBackgroundExtraction(trackData, playlistTitle, clientId, trackLinksOnly = false) {
+  async requestBackgroundExtraction(trackData, playlistTitle, clientId, trackLinksOnly = false, forceSearch = false) {
     const response = await chrome.runtime.sendMessage({
       action: 'extractBandcampLinks',
       tracks: trackData,
       playlistTitle,
       clientId,
-      trackLinksOnly
+      trackLinksOnly,
+      forceSearch
     });
 
     if (response?.success) return response.links || [];

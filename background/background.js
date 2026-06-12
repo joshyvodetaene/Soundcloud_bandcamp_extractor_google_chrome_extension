@@ -75,7 +75,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       // Mark extraction as running in storage immediately
       saveExtractionStatus({ running: true, startedAt: Date.now(), totalTracks: request.tracks?.length || 0, linksFound: 0 });
 
-      extractBandcampLinks(request.tracks, request.playlistTitle, request.clientId, request.trackLinksOnly)
+      extractBandcampLinks(request.tracks, request.playlistTitle, request.clientId, request.trackLinksOnly, request.forceSearch)
         .then(result => {
           console.log(`[Background] Extraction complete: ${result.linksFound.length} links found`);
           // Save results to storage so popup can see them even if closed
@@ -96,7 +96,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
 // ===== MAIN EXTRACTION ORCHESTRATOR =====
 
-async function extractBandcampLinks(tracks, playlistTitle, clientId, trackLinksOnly = false) {
+async function extractBandcampLinks(tracks, playlistTitle, clientId, trackLinksOnly = false, forceSearch = false) {
   if (!tracks || tracks.length === 0) {
     saveExtractionStatus({ running: false, error: 'No tracks provided' });
     throw new Error('No tracks provided');
@@ -125,17 +125,50 @@ async function extractBandcampLinks(tracks, playlistTitle, clientId, trackLinksO
 
     if (apiAvailable) {
       // PLAN A: SoundCloud API v2
-      result = await extractViaAPI(tracks, playlistTitle, clientId, trackLinksOnly);
+      result = await extractViaAPI(tracks, playlistTitle, clientId, trackLinksOnly, forceSearch);
       if (result.linksFound.length === 0 && tracks.length > 5) {
         // If API returned 0 for many tracks, verify with HTML
         console.log('[Background] API returned 0 links — cross-checking with HTML…');
         broadcastProgress({ type: 'info', message: 'Cross-checking with HTML extraction…' });
-        const htmlResult = await extractViaHTML(tracks, playlistTitle, trackLinksOnly);
+        const htmlResult = await extractViaHTML(tracks, playlistTitle, trackLinksOnly, forceSearch);
         if (htmlResult.linksFound.length > 0) result = htmlResult;
       }
     } else {
       // PLAN B: HTML hydration
-      result = await extractViaHTML(tracks, playlistTitle, trackLinksOnly);
+      result = await extractViaHTML(tracks, playlistTitle, trackLinksOnly, forceSearch);
+    }
+
+    // After normal extraction + validation, run force search for remaining tracks
+    if (forceSearch && result.allResults) {
+      const missingTracks = result.allResults.filter(ar => !ar.hasLink);
+      if (missingTracks.length > 0) {
+        console.log(`[Background] 🔍 Force search: scanning ${missingTracks.length} remaining tracks on Bandcamp…`);
+        broadcastProgress({ type: 'info', message: `Force-searching ${missingTracks.length} tracks on Bandcamp…` });
+        const forceFound = await forceSearchMissing(missingTracks, result.linksFound.length, tracks.length);
+        // Merge force-search results back
+        for (const ff of forceFound) {
+          const arIdx = result.allResults.findIndex(ar => ar.index === ff.index);
+          if (arIdx !== -1 && !result.allResults[arIdx].hasLink) {
+            result.allResults[arIdx] = { ...result.allResults[arIdx], ...ff };
+          }
+          // Add to linksFound (avoid duplicates)
+          if (!result.linksFound.find(l => l.url === ff.url)) {
+            result.linksFound.push({
+              url: ff.url,
+              track: ff.track,
+              artist: ff.artist,
+              playlist: playlistTitle || '',
+              index: ff.index,
+              trackUrl: ff.trackUrl || '',
+              source: 'force_search'
+            });
+          }
+        }
+        console.log(`[Background] Force search complete: +${forceFound.length} new links`);
+        broadcastProgress({ type: 'info', message: `Force search: ${forceFound.length} new links found` });
+      } else {
+        console.log('[Background] All tracks already have links — skipping force search');
+      }
     }
 
     const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
@@ -180,7 +213,7 @@ async function testAPIAccess(clientId) {
 
 // ===== PLAN A: SoundCloud API v2 Extraction =====
 
-async function extractViaAPI(tracks, playlistTitle, clientId, trackLinksOnly = false) {
+async function extractViaAPI(tracks, playlistTitle, clientId, trackLinksOnly = false, forceSearch = false) {
   const allResults = [];
   const links = [];
   const API_BASE = 'https://api-v2.soundcloud.com';
@@ -802,9 +835,70 @@ async function searchBandcampForTrack(artist, title) {
   return null;
 }
 
+/**
+ * Force-search Bandcamp for ALL tracks that didn't find a link.
+ * Searches in parallel batches for speed.
+ * Only runs when forceSearch option is enabled.
+ */
+async function forceSearchMissing(missingTracks, existingLinkCount, totalTracks) {
+  if (!missingTracks || missingTracks.length === 0) return [];
+  
+  const found = [];
+  const CONCURRENCY = 4;
+  const BATCH_DELAY = 800;
+  
+  for (let i = 0; i < missingTracks.length; i += CONCURRENCY) {
+    const batch = missingTracks.slice(i, i + CONCURRENCY);
+    
+    broadcastProgress({
+      type: 'info',
+      message: `Force search: ${i + 1}–${Math.min(i + CONCURRENCY, missingTracks.length)}/${missingTracks.length}`
+    });
+    
+    const results = await Promise.allSettled(
+      batch.map(mt => searchBandcampForTrack(mt.artist, mt.track))
+    );
+    
+    for (let j = 0; j < results.length; j++) {
+      const r = results[j];
+      const track = batch[j];
+      const url = r.status === 'fulfilled' ? r.value : null;
+      
+      if (url) {
+        // Validate the found URL too
+        const valid = await validateBandcampLink(url, 5000);
+        if (valid.valid === true) {
+          found.push({
+            url: url,
+            track: track.track,
+            artist: track.artist,
+            index: track.index,
+            trackUrl: track.trackUrl || '',
+            hasLink: true,
+            source: 'force_search'
+          });
+          broadcastProgress({
+            type: 'link_found',
+            current: existingLinkCount + found.length,
+            total: totalTracks,
+            linksFound: existingLinkCount + found.length,
+            trackTitle: track.track,
+            message: `🔍 Force-search found: ${track.track}`
+          });
+        }
+      }
+    }
+    
+    // Polite delay between batches to avoid rate limiting
+    if (i + CONCURRENCY < missingTracks.length) await delay(BATCH_DELAY + Math.random() * 400);
+  }
+  
+  return found;
+}
+
 // ===== PLAN B: HTML Hydration Extraction =====
 
-async function extractViaHTML(tracks, playlistTitle, trackLinksOnly = false) {
+async function extractViaHTML(tracks, playlistTitle, trackLinksOnly = false, forceSearch = false) {
   const allResults = [];
   const links = [];
   const CONCURRENCY = 3;

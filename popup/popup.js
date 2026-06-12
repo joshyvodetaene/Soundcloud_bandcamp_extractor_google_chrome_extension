@@ -6,6 +6,7 @@ class PopupController {
     this.allLinks = [];
     this.currentTab = null;
     this.trackLinksOnly = false;
+    this.forceSearch = false;
     this.darkMode = false;
     
     this.init();
@@ -36,12 +37,17 @@ class PopupController {
 
   async loadSettings() {
     try {
-      const result = await chrome.storage.local.get(['trackLinksOnly', 'darkMode']);
-      
+      const result = await chrome.storage.local.get(['trackLinksOnly', 'forceSearch', 'darkMode']);
+
       // Load trackLinksOnly
       this.trackLinksOnly = result.trackLinksOnly === true;
       const cb = document.getElementById('trackLinksOnly');
       if (cb) cb.checked = this.trackLinksOnly;
+
+      // Load forceSearch
+      this.forceSearch = result.forceSearch === true;
+      const fsCb = document.getElementById('forceSearch');
+      if (fsCb) fsCb.checked = this.forceSearch;
 
       // Load dark mode
       this.darkMode = result.darkMode === true;
@@ -54,6 +60,7 @@ class PopupController {
 
     } catch (_) {
       this.trackLinksOnly = false;
+      this.forceSearch = false;
       this.darkMode = false;
     }
   }
@@ -114,6 +121,12 @@ class PopupController {
     document.getElementById('trackLinksOnly').addEventListener('change', (e) => {
       this.trackLinksOnly = e.target.checked;
       chrome.storage.local.set({ trackLinksOnly: this.trackLinksOnly }).catch(() => {});
+    });
+
+    // Force Bandcamp search checkbox
+    document.getElementById('forceSearch').addEventListener('change', (e) => {
+      this.forceSearch = e.target.checked;
+      chrome.storage.local.set({ forceSearch: this.forceSearch }).catch(() => {});
     });
 
     // Dark mode toggle (header button)
@@ -297,7 +310,8 @@ class PopupController {
       const response = await chrome.tabs.sendMessage(this.currentTab.id, {
         action: 'extractLinks',
         timestamp: Date.now(),
-        trackLinksOnly: this.trackLinksOnly
+        trackLinksOnly: this.trackLinksOnly,
+        forceSearch: this.forceSearch
       });
 
       if (response && response.success) {
@@ -544,7 +558,7 @@ class PopupController {
 
   showHelp() {
     alert(
-      'SoundCloud → Bandcamp Link Extractor v2.0.1\n\n' +
+      'SoundCloud → Bandcamp Link Extractor v2.0.2\n\n' +
       'How to use:\n' +
       '1. Navigate to a SoundCloud playlist/set page\n' +
       '2. Click "Extract Bandcamp Links"\n' +
@@ -553,9 +567,11 @@ class PopupController {
       'Extracts Bandcamp links from:\n' +
       '• Track descriptions\n' +
       '• Purchase/Buy links\n' +
-      '• Tag lists and metadata\n\n' +
+      '• Tag lists and metadata\n' +
+      '• 🔍 Force Bandcamp search — finds tracks even without mentions\n\n' +
       'Uses SoundCloud API v2 + HTML hydration — no tabs needed!\n\n' +
-      '💡 Dark Mode: Toggle via 🌙/☀️ button in header or options bar.'
+      '💡 Dark Mode: Toggle via 🌙/☀️ button in header or options bar.\n' +
+      '💡 Force Search: For every track without a direct link, actively searches Bandcamp.com.'
     );
   }
 

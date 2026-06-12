@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-06-12
+
+### Added
+- **🔍 Force Bandcamp search**: New option in the popup options bar that actively searches Bandcamp.com for EVERY track — even if no Bandcamp link is mentioned in the SoundCloud data
+- **forceSearchMissing()**: Background function that runs `searchBandcampForTrack()` in parallel batches (concurrency 4) for all tracks that didn't find a direct link
+- **Poly Buffer**: 800ms delay between batches with jitter to avoid rate limiting
+
+### Changed
+- `extractBandcampLinks()` now accepts `forceSearch` parameter forwarding from popup → content → background
+- Popup help dialog updated to v2.0.2 with new Force Search feature description
+- Version bumped to 2.0.2
+
 ## [2.0.1] - 2026-06-12
 
 ### Added
