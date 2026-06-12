@@ -1,0 +1,23 @@
+{
+  "name": "soundcloud-bandcamp-extractor",
+  "version": "1.0.0",
+  "description": "Chrome extension to extract Bandcamp links from SoundCloud playlists",
+  "main": "popup/popup.js",
+  "scripts": {
+    "generate-icons": "node generate-icons.js",
+    "test": "echo \"Open test-page.html in Chrome to test the extension\"",
+    "lint": "echo \"No linting configured yet\""
+  },
+  "keywords": [
+    "chrome-extension",
+    "soundcloud",
+    "bandcamp",
+    "music",
+    "links"
+  ],
+  "author": "Your Name",
+  "license": "MIT",
+  "devDependencies": {
+    "canvas": "^2.11.2"
+  }
+}

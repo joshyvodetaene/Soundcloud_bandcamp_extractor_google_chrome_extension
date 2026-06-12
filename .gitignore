@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+npm-debug.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Extension artifacts
+*.crx
+*.pem
+*.zip
+
+# Logs
+*.log
+debug.log
+
+# Environment
+.env
+.env.local
+
+# Build outputs
+dist/
+build/
+
+# Temporary files
+tmp/
+temp/
+
+# Screenshot generation
+capture-screenshots.py
+*.pyc
+__pycache__/

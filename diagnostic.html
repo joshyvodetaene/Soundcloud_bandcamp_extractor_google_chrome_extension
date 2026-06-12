@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SoundCloud Extension Diagnostic Tool</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      max-width: 800px;
+      margin: 40px auto;
+      padding: 20px;
+      background: #f5f5f5;
+      line-height: 1.6;
+    }
+    .container {
+      background: white;
+      padding: 30px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    h1 {
+      color: #ff5500;
+      margin-bottom: 10px;
+    }
+    .subtitle {
+      color: #666;
+      margin-bottom: 30px;
+    }
+    .warning {
+      background: #fff3cd;
+      border: 1px solid #ffeaa7;
+      padding: 15px;
+      border-radius: 4px;
+      margin: 20px 0;
+    }
+    .warning strong {
+      color: #856404;
+    }
+    .steps {
+      background: #f8f9fa;
+      padding: 20px;
+      border-radius: 4px;
+      margin: 20px 0;
+    }
+    .steps ol {
+      margin: 0;
+      padding-left: 20px;
+    }
+    .steps li {
+      margin: 10px 0;
+    }
+    code {
+      background: #e9ecef;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-family: 'Monaco', 'Menlo', monospace;
+      font-size: 13px;
+    }
+    pre {
+      background: #2d2d2d;
+      color: #f8f8f2;
+      padding: 15px;
+      border-radius: 4px;
+      overflow-x: auto;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .btn {
+      display: inline-block;
+      background: #ff5500;
+      color: white;
+      padding: 12px 24px;
+      border-radius: 6px;
+      text-decoration: none;
+      font-weight: 500;
+      margin: 10px 10px 10px 0;
+    }
+    .btn:hover {
+      background: #e64a00;
+    }
+    .btn-secondary {
+      background: #6c757d;
+    }
+    .btn-secondary:hover {
+      background: #5a6268;
+    }
+    .note {
+      background: #e7f3ff;
+      border-left: 4px solid #2196f3;
+      padding: 15px;
+      margin: 20px 0;
+    }
+    .success {
+      background: #d4edda;
+      border: 1px solid #c3e6cb;
+      padding: 15px;
+      border-radius: 4px;
+      margin: 20px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔍 SoundCloud Extension Diagnostic Tool</h1>
+    <p class="subtitle">Quickly diagnose why the extension isn't finding Bandcamp links</p>
+
+    <div class="warning">
+      <strong>⚠️ Important:</strong> This page is for diagnostics only. 
+      You must run this script <strong>on the SoundCloud playlist page</strong> where you're having issues.
+      <br><br>
+      <strong>Instructions:</strong>
+      <ol>
+        <li>Go to the SoundCloud playlist page that's not working</li>
+        <li>Open DevTools (press <code>F12</code>)</li>
+        <li>Go to the <code>Console</code> tab</li>
+        <li>Copy the script below and paste it into the console</li>
+        <li>Press <code>Enter</code> to run</li>
+        <li>Copy the output and share it when asking for help</li>
+      </ol>
+    </div>
+
+    <div class="steps">
+      <h3>📋 Diagnostic Script</h3>
+      <p>Copy this entire block and paste it into the console on your SoundCloud playlist page:</p>
+      <pre id="diagnosticCode"></pre>
+    </div>
+
+    <div class="note">
+      <strong>💡 What this does:</strong>
+      <ul>
+        <li>Checks if you're on a playlist page</li>
+        <li>Counts how many tracks are detected</li>
+        <li>Finds buy/links buttons and their text</li>
+        <li>Searches for Bandcamp links on the page</li>
+        <li>Detects iframes that might block access</li>
+        <li>Provides a summary with recommendations</li>
+      </ul>
+    </div>
+
+    <div class="success">
+      <strong>✅ After running the script:</strong>
+      <ul>
+        <li>Review the output in the console</li>
+        <li>Look for ❌ marks indicating problems</li>
+        <li>Copy the entire diagnostic output</li>
+        <li>Share it when reporting issues</li>
+      </ul>
+    </div>
+
+    <h3>📤 Share Your Results</h3>
+    <p>When asking for help, include:</p>
+    <ul>
+      <li>The full diagnostic output</li>
+      <li>The SoundCloud playlist URL (if comfortable sharing)</li>
+      <li>What you expected vs what happened</li>
+    </ul>
+
+    <p>
+      <a href="README.md" class="btn btn-secondary">📖 Read Full Documentation</a>
+      <a href="DEBUGGING.md" class="btn btn-secondary">🔧 Detailed Troubleshooting</a>
+    </p>
+
+    <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
+
+    <p style="color: #666; font-size: 14px;">
+      <strong>SoundCloud to Bandcamp Link Extractor</strong><br>
+      Version 1.0.0 | MIT License | Created June 2026
+    </p>
+  </div>
+
+  <script>
+    // The diagnostic script that users will copy
+    const diagnosticScript = `// SoundCloud Page Diagnostic Script
+// Run this in the Console on a SoundCloud playlist page to diagnose issues
+
+console.log('=== SoundCloud Page Diagnostics ===\\n');
+
+// 1. Check URL
+console.log('1. URL Check:');
+console.log('   Current URL:', window.location.href);
+console.log('   Is playlist page?', window.location.href.includes('/sets/') || window.location.href.includes('/playlist/'));
+console.log('');
+
+// 2. Count tracks
+console.log('2. Track Detection:');
+const trackSelectors = [
+  'li[class*="trackItem"]',
+  'div[class*="trackItem"]',
+  'div[class*="track"]',
+  'li[class*="track"]',
+  '[data-testid="track-item"]',
+  '[data-testid="track"]',
+  '.sound__content',
+  '.trackItem',
+  'li.sound',
+  'div.sound'
+];
+
+let trackCount = 0;
+let workingSelector = '';
+for (const selector of trackSelectors) {
+  const elements = document.querySelectorAll(selector);
+  if (elements.length > 0) {
+    trackCount = elements.length;
+    workingSelector = selector;
+    break;
+  }
+}
+
+console.log(\`   Tracks found: \${trackCount}\`);
+console.log(\`   Working selector: \${workingSelector || 'None found'}\`);
+
+if (trackCount > 0) {
+  const firstTrack = document.querySelector(workingSelector);
+  console.log('   First track classes:', firstTrack.className);
+  console.log('   First track HTML (first 300 chars):', firstTrack.outerHTML.substring(0, 300));
+}
+console.log('');
+
+// 3. Check for buy/links buttons
+console.log('3. Buy/Links Button Detection:');
+const allButtons = document.querySelectorAll('button, a[role="button"], a[class*="button"], [class*="btn"]');
+const buyButtons = Array.from(allButtons).filter(btn => {
+  const text = btn.textContent.toLowerCase();
+  return text.includes('buy') || text.includes('links') || text.includes('more') || text.includes('purchase');
+});
+
+console.log(\`   Potential buy/links buttons: \${buyButtons.length}\`);
+if (buyButtons.length > 0) {
+  buyButtons.slice(0, 3).forEach((btn, i) => {
+    console.log(\`     \${i+1}. "\${btn.textContent.trim()}" - tag: \${btn.tagName}, class: \${btn.className}\`);
+  });
+}
+console.log('');
+
+// 4. Check for Bandcamp links
+console.log('4. Bandcamp Link Detection:');
+const allLinks = document.querySelectorAll('a[href]');
+const bandcampLinks = Array.from(allLinks).filter(link => 
+  link.href && link.href.includes('bandcamp.com')
+);
+
+console.log(\`   Bandcamp links on page: \${bandcampLinks.length}\`);
+if (bandcampLinks.length > 0) {
+  bandcampLinks.slice(0, 5).forEach((link, i) => {
+    console.log(\`     \${i+1}. \${link.href}\`);
+    console.log(\`        Parent: \${link.parentElement?.tagName} class="\${link.parentElement?.className?.substring(0, 50)}"\`);
+  });
+}
+console.log('');
+
+// 5. Check for iframes
+console.log('5. Iframe Check:');
+const iframes = document.querySelectorAll('iframe');
+console.log(\`   Iframes on page: \${iframes.length}\`);
+if (iframes.length > 0) {
+  iframes.forEach((frame, i) => {
+    console.log(\`     \${i+1}. src: \${frame.src.substring(0, 100)}\`);
+  });
+}
+console.log('');
+
+// 6. Summary
+console.log('=== SUMMARY ===');
+console.log(\`Tracks detected: \${trackCount}\`);
+console.log(\`Buy buttons found: \${buyButtons.length}\`);
+console.log(\`Bandcamp links found: \${bandcampLinks.length}\`);
+console.log('');
+
+if (trackCount === 0) {
+  console.log('❌ PROBLEM: No tracks detected. SoundCloud DOM structure may have changed.');
+  console.log('   ACTION: Share the console output so we can update selectors.');
+} else if (buyButtons.length === 0) {
+  console.log('❌ PROBLEM: No buy/links buttons detected.');
+  console.log('   ACTION: Check if buttons have different text or structure.');
+} else if (bandcampLinks.length === 0) {
+  console.log('⚠️  WARNING: No Bandcamp links found on this page.');
+  console.log('   ACTION: Manually check if tracks have Bandcamp links in their buy sections.');
+} else {
+  console.log('✅ All checks passed. Extension should be able to find links.');
+  console.log('   If still not working, check for JavaScript errors or timing issues.');
+}
+
+console.log('\\nCopy this entire diagnostic output and share it if you need help.');`;
+
+    // Display the script in the pre tag
+    document.getElementById('diagnosticCode').textContent = diagnosticScript;
+  </script>
+</body>
+</html>

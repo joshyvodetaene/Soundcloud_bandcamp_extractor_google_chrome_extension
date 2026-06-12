@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SoundCloud → Bandcamp</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>SoundCloud Links</h1>
+      <p class="subtitle">Bandcamp URLs extracted from playlist</p>
+      <button id="darkModeToggle" class="dark-toggle" title="Toggle dark mode">🌙</button>
+    </header>
+
+    <div id="status" class="status">
+      <span class="status-icon">⏳</span>
+      <span class="status-text">Ready to extract</span>
+    </div>
+
+    <div id="controls" class="controls">
+      <button id="extractBtn" class="btn primary">
+        <span class="btn-icon">🔗</span>
+        Extract Bandcamp Links
+      </button>
+      <button id="copyBtn" class="btn secondary" disabled>
+        <span class="btn-icon">📋</span>
+        Copy All
+      </button>
+      <button id="clearBtn" class="btn secondary" disabled>
+        <span class="btn-icon">🗑️</span>
+        Clear
+      </button>
+    </div>
+
+    <div id="options" class="options">
+      <div class="option-group">
+        <label class="option-checkbox" title="When enabled, album links are resolved to individual tracks. Slower but ensures every link points to a single track.">
+          <input type="checkbox" id="trackLinksOnly">
+          <span class="option-label">🔗 Track links only</span>
+          <span class="option-badge">beta</span>
+        </label>
+      </div>
+      <label class="dark-mode-option" title="Toggle dark/light theme">
+        <input type="checkbox" id="darkModeCheckbox">
+        <span id="darkModeLabel">🌙 Dark</span>
+      </label>
+    </div>
+
+    <div id="progress" class="progress hidden">
+      <div class="progress-header">
+        <div class="progress-status" id="progressStatus">Initializing...</div>
+        <div class="progress-stats" id="progressStats"></div>
+      </div>
+      <div class="progress-bar">
+        <div id="progressFill" class="progress-fill"></div>
+      </div>
+      <div class="progress-details" id="progressDetails">
+        <!-- Dynamic progress details will appear here -->
+      </div>
+    </div>
+
+    <div id="results" class="results">
+      <div id="resultsHeader" class="results-header hidden">
+        <span id="linkCount" class="link-count">0 links found</span>
+        <button id="toggleAll" class="btn-link">Toggle All</button>
+      </div>
+
+      <div id="linksList" class="links-list">
+        <div class="empty-state">
+          <p>No links extracted yet.</p>
+          <p>Click "Extract Bandcamp Links" to begin.</p>
+        </div>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <p>v2.0.1 | <a href="#" id="helpLink">Help</a></p>
+    </footer>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
