@@ -7,6 +7,7 @@ class PopupController {
     this.currentTab = null;
     this.trackLinksOnly = false;
     this.forceSearch = false;
+    this.anyDownloadSource = false;
     this.darkMode = false;
     
     this.init();
@@ -37,7 +38,7 @@ class PopupController {
 
   async loadSettings() {
     try {
-      const result = await chrome.storage.local.get(['trackLinksOnly', 'forceSearch', 'darkMode']);
+      const result = await chrome.storage.local.get(['trackLinksOnly', 'forceSearch', 'anyDownloadSource', 'darkMode']);
 
       // Load trackLinksOnly
       this.trackLinksOnly = result.trackLinksOnly === true;
@@ -48,6 +49,11 @@ class PopupController {
       this.forceSearch = result.forceSearch === true;
       const fsCb = document.getElementById('forceSearch');
       if (fsCb) fsCb.checked = this.forceSearch;
+
+      // Load anyDownloadSource
+      this.anyDownloadSource = result.anyDownloadSource === true;
+      const adsCb = document.getElementById('anyDownloadSource');
+      if (adsCb) adsCb.checked = this.anyDownloadSource;
 
       // Load dark mode
       this.darkMode = result.darkMode === true;
@@ -61,6 +67,7 @@ class PopupController {
     } catch (_) {
       this.trackLinksOnly = false;
       this.forceSearch = false;
+      this.anyDownloadSource = false;
       this.darkMode = false;
     }
   }
@@ -127,6 +134,12 @@ class PopupController {
     document.getElementById('forceSearch').addEventListener('change', (e) => {
       this.forceSearch = e.target.checked;
       chrome.storage.local.set({ forceSearch: this.forceSearch }).catch(() => {});
+    });
+
+    // Any download source checkbox
+    document.getElementById('anyDownloadSource').addEventListener('change', (e) => {
+      this.anyDownloadSource = e.target.checked;
+      chrome.storage.local.set({ anyDownloadSource: this.anyDownloadSource }).catch(() => {});
     });
 
     // Dark mode toggle (header button)
@@ -318,7 +331,8 @@ class PopupController {
         action: 'extractLinks',
         timestamp: Date.now(),
         trackLinksOnly: this.trackLinksOnly,
-        forceSearch: this.forceSearch
+        forceSearch: this.forceSearch,
+        anyDownloadSource: this.anyDownloadSource
       });
 
       if (response && response.success) {

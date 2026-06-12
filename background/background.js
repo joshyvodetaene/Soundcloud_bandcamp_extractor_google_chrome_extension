@@ -77,7 +77,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     // Clear old results so stale data from previous playlist doesn't show
     chrome.storage.local.remove(['soundcloudBandcampLinks', 'soundcloudBandcampTracks', 'soundcloudTotalTracks']).catch(() => {});
 
-      extractBandcampLinks(request.tracks, request.playlistTitle, request.clientId, request.trackLinksOnly, request.forceSearch)
+      extractBandcampLinks(request.tracks, request.playlistTitle, request.clientId, request.trackLinksOnly, request.forceSearch, request.anyDownloadSource)
         .then(result => {
           console.log(`[Background] Extraction complete: ${result.linksFound.length} links found`);
           // Save results to storage so popup can see them even if closed
@@ -98,7 +98,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
 // ===== MAIN EXTRACTION ORCHESTRATOR =====
 
-async function extractBandcampLinks(tracks, playlistTitle, clientId, trackLinksOnly = false, forceSearch = false) {
+async function extractBandcampLinks(tracks, playlistTitle, clientId, trackLinksOnly = false, forceSearch = false, anyDownloadSource = false) {
   if (!tracks || tracks.length === 0) {
     saveExtractionStatus({ running: false, error: 'No tracks provided' });
     throw new Error('No tracks provided');
@@ -127,17 +127,17 @@ async function extractBandcampLinks(tracks, playlistTitle, clientId, trackLinksO
 
     if (apiAvailable) {
       // PLAN A: SoundCloud API v2
-      result = await extractViaAPI(tracks, playlistTitle, clientId, trackLinksOnly, forceSearch);
+      result = await extractViaAPI(tracks, playlistTitle, clientId, trackLinksOnly, forceSearch, anyDownloadSource);
       if (result.linksFound.length === 0 && tracks.length > 5) {
         // If API returned 0 for many tracks, verify with HTML
         console.log('[Background] API returned 0 links — cross-checking with HTML…');
         broadcastProgress({ type: 'info', message: 'Cross-checking with HTML extraction…' });
-        const htmlResult = await extractViaHTML(tracks, playlistTitle, trackLinksOnly, forceSearch);
+        const htmlResult = await extractViaHTML(tracks, playlistTitle, trackLinksOnly, forceSearch, anyDownloadSource);
         if (htmlResult.linksFound.length > 0) result = htmlResult;
       }
     } else {
       // PLAN B: HTML hydration
-      result = await extractViaHTML(tracks, playlistTitle, trackLinksOnly, forceSearch);
+      result = await extractViaHTML(tracks, playlistTitle, trackLinksOnly, forceSearch, anyDownloadSource);
     }
 
     // After normal extraction + validation, run force search for remaining tracks
@@ -215,82 +215,82 @@ async function testAPIAccess(clientId) {
 
 // ===== PLAN A: SoundCloud API v2 Extraction =====
 
-async function extractViaAPI(tracks, playlistTitle, clientId, trackLinksOnly = false, forceSearch = false) {
-  const allResults = [];
-  const links = [];
-  const API_BASE = 'https://api-v2.soundcloud.com';
-  const CONCURRENCY = 3;
+async function extractViaAPI(tracks, playlistTitle, clientId, trackLinksOnly = false, forceSearch = false, anyDownloadSource = false) {
+   const allResults = [];
+   const links = [];
+   const API_BASE = 'https://api-v2.soundcloud.com';
+   const CONCURRENCY = 3;
 
-  for (let i = 0; i < tracks.length; i += CONCURRENCY) {
-    const batch = tracks.slice(i, i + CONCURRENCY);
+   for (let i = 0; i < tracks.length; i += CONCURRENCY) {
+     const batch = tracks.slice(i, i + CONCURRENCY);
 
-    broadcastProgress({
-      type: 'batch',
-      current: i + 1,
-      total: tracks.length,
-      message: `Fetching tracks ${i + 1}–${Math.min(i + CONCURRENCY, tracks.length)} via API`
-    });
+     broadcastProgress({
+       type: 'batch',
+       current: i + 1,
+       total: tracks.length,
+       message: `Fetching tracks ${i + 1}–${Math.min(i + CONCURRENCY, tracks.length)} via API`
+     });
 
-    const results = await Promise.allSettled(
-      batch.map(track => fetchTrackViaAPI(track, clientId, API_BASE, trackLinksOnly))
-    );
+     const results = await Promise.allSettled(
+       batch.map(track => fetchTrackViaAPI(track, clientId, API_BASE, trackLinksOnly))
+     );
 
-    for (let j = 0; j < results.length; j++) {
-      const r = results[j];
-      const track = batch[j];
-      const trackNum = i + j + 1;
-      const found = r.status === 'fulfilled' && r.value;
+     for (let j = 0; j < results.length; j++) {
+       const r = results[j];
+       const track = batch[j];
+       const trackNum = i + j + 1;
+       const found = r.status === 'fulfilled' && r.value;
 
-      allResults.push({
-        url: found ? r.value.url : null,
-        track: track.title,
-        artist: track.artist,
-        index: trackNum,
-        trackUrl: track.url,
-        source: found ? r.value.source : null,
-        hasLink: !!found
-      });
+       allResults.push({
+         url: found ? r.value.url : null,
+         track: track.title,
+         artist: track.artist,
+         index: trackNum,
+         trackUrl: track.url,
+         source: found ? r.value.source : null,
+         hasLink: !!found
+       });
 
-      if (found) {
-        links.push(r.value);
-        broadcastProgress({
-          type: 'link_found',
-          current: trackNum,
-          total: tracks.length,
-          linksFound: links.length,
-          trackTitle: track.title,
-          message: `✓ #${trackNum}: Bandcamp link found`
-        });
-      } else {
-        broadcastProgress({
-          type: 'no_link',
-          current: trackNum,
-          total: tracks.length,
-          linksFound: links.length,
-          trackTitle: track.title,
-          message: `✗ #${trackNum}: no link`
-        });
-      }
-    }
+       if (found) {
+         links.push(r.value);
+         broadcastProgress({
+           type: 'link_found',
+           current: trackNum,
+           total: tracks.length,
+           linksFound: links.length,
+           trackTitle: track.title,
+           message: `✓ #${trackNum}: Bandcamp link found`
+         });
+       } else {
+         broadcastProgress({
+           type: 'no_link',
+           current: trackNum,
+           total: tracks.length,
+           linksFound: links.length,
+           trackTitle: track.title,
+           message: `✗ #${trackNum}: no link`
+         });
+       }
+     }
 
-    // Small delay between batches
-    if (i + CONCURRENCY < tracks.length) await delay(300 + Math.random() * 500);
-  }
+     // Small delay between batches
+     if (i + CONCURRENCY < tracks.length) await delay(300 + Math.random() * 500);
+   }
 
-  // ============================================
-  // Validate ALL found links in parallel
-  // Remove 404s and try to find replacements
-  // ============================================
-  if (links.length > 0) {
-    broadcastProgress({ type: 'info', message: `Validating ${links.length} links…` });
-    const validResults = await validateAllLinks(links, allResults);
-    links.length = 0;
-    links.push(...validResults.links);
-    allResults.length = 0;
-    allResults.push(...validResults.allResults);
-  }
+   // ============================================
+   // Validate ALL found links in parallel
+   // Remove 404s and try to find replacements
+   // ============================================
+   if (links.length > 0) {
+     broadcastProgress({ type: 'info', message: `Validating ${links.length} links…` });
+     const validResults = await validateAllLinks(links, allResults, anyDownloadSource);
+     links.length = 0;
+     links.push(...validResults.links);
+     allResults.length = 0;
+     allResults.push(...validResults.allResults);
+   }
 
-  return { allResults, linksFound: links };
+   return { allResults, linksFound: links };
 }
 
 async function fetchTrackViaAPI(track, clientId, API_BASE, trackLinksOnly = false) {
@@ -900,78 +900,78 @@ async function forceSearchMissing(missingTracks, existingLinkCount, totalTracks)
 
 // ===== PLAN B: HTML Hydration Extraction =====
 
-async function extractViaHTML(tracks, playlistTitle, trackLinksOnly = false, forceSearch = false) {
-  const allResults = [];
-  const links = [];
-  const CONCURRENCY = 3;
+async function extractViaHTML(tracks, playlistTitle, trackLinksOnly = false, forceSearch = false, anyDownloadSource = false) {
+   const allResults = [];
+   const links = [];
+   const CONCURRENCY = 3;
 
-  for (let i = 0; i < tracks.length; i += CONCURRENCY) {
-    const batch = tracks.slice(i, i + CONCURRENCY);
+   for (let i = 0; i < tracks.length; i += CONCURRENCY) {
+     const batch = tracks.slice(i, i + CONCURRENCY);
 
-    broadcastProgress({
-      type: 'batch',
-      current: i + 1,
-      total: tracks.length,
-      message: `Fetching tracks ${i + 1}–${Math.min(i + CONCURRENCY, tracks.length)} via HTML`
-    });
+     broadcastProgress({
+       type: 'batch',
+       current: i + 1,
+       total: tracks.length,
+       message: `Fetching tracks ${i + 1}–${Math.min(i + CONCURRENCY, tracks.length)} via HTML`
+     });
 
-    const results = await Promise.allSettled(
-      batch.map(track => fetchSingleTrackHTML(track, playlistTitle, trackLinksOnly))
-    );
+     const results = await Promise.allSettled(
+       batch.map(track => fetchSingleTrackHTML(track, playlistTitle, trackLinksOnly))
+     );
 
-    for (let j = 0; j < results.length; j++) {
-      const r = results[j];
-      const track = batch[j];
-      const trackNum = i + j + 1;
-      const found = r.status === 'fulfilled' && r.value;
+     for (let j = 0; j < results.length; j++) {
+       const r = results[j];
+       const track = batch[j];
+       const trackNum = i + j + 1;
+       const found = r.status === 'fulfilled' && r.value;
 
-      allResults.push({
-        url: found ? r.value.url : null,
-        track: track.title,
-        artist: track.artist,
-        index: trackNum,
-        trackUrl: track.url,
-        source: found ? (r.value.source || 'direct') : null,
-        hasLink: !!found
-      });
+       allResults.push({
+         url: found ? r.value.url : null,
+         track: track.title,
+         artist: track.artist,
+         index: trackNum,
+         trackUrl: track.url,
+         source: found ? (r.value.source || 'direct') : null,
+         hasLink: !!found
+       });
 
-      if (found) {
-        links.push(r.value);
-        broadcastProgress({
-          type: 'link_found',
-          current: trackNum,
-          total: tracks.length,
-          linksFound: links.length,
-          trackTitle: track.title
-        });
-      } else {
-        broadcastProgress({
-          type: 'no_link',
-          current: trackNum,
-          total: tracks.length,
-          linksFound: links.length,
-          trackTitle: track.title
-        });
-      }
-    }
+       if (found) {
+         links.push(r.value);
+         broadcastProgress({
+           type: 'link_found',
+           current: trackNum,
+           total: tracks.length,
+           linksFound: links.length,
+           trackTitle: track.title
+         });
+       } else {
+         broadcastProgress({
+           type: 'no_link',
+           current: trackNum,
+           total: tracks.length,
+           linksFound: links.length,
+           trackTitle: track.title
+         });
+       }
+     }
 
-    if (i + CONCURRENCY < tracks.length) await delay(500 + Math.random() * 500);
-  }
+     if (i + CONCURRENCY < tracks.length) await delay(500 + Math.random() * 500);
+   }
 
-  // ============================================
-  // Validate ALL found links in parallel
-  // Remove 404s and try to find replacements
-  // ============================================
-  if (links.length > 0) {
-    broadcastProgress({ type: 'info', message: `Validating ${links.length} links…` });
-    const validResults = await validateAllLinks(links, allResults);
-    links.length = 0;
-    links.push(...validResults.links);
-    allResults.length = 0;
-    allResults.push(...validResults.allResults);
-  }
+   // ============================================
+   // Validate ALL found links in parallel
+   // Remove 404s and try to find replacements
+   // ============================================
+   if (links.length > 0) {
+     broadcastProgress({ type: 'info', message: `Validating ${links.length} links…` });
+     const validResults = await validateAllLinks(links, allResults, anyDownloadSource);
+     links.length = 0;
+     links.push(...validResults.links);
+     allResults.length = 0;
+     allResults.push(...validResults.allResults);
+   }
 
-  return { allResults, linksFound: links };
+   return { allResults, linksFound: links };
 }
 
 async function fetchSingleTrackHTML(track, playlistTitle, trackLinksOnly = false) {
@@ -1096,77 +1096,129 @@ function cleanBandcampUrl(url) {
 
 /**
  * Post-process all found links: validate each, replace 404s via fallback search.
+ * If anyDownloadSource is enabled, add SoundCloud fallback for broken links.
  * Runs in parallel for maximum speed.
+ * 
+ * @param {Array} links - Found Bandcamp links
+ * @param {Array} allResults - All track results (with/without links)
+ * @param {boolean} anyDownloadSource - If true, add SoundCloud fallback for 404s
  */
-async function validateAllLinks(links, allResults) {
-  if (!links || links.length === 0) return { links: [], allResults };
+async function validateAllLinks(links, allResults, anyDownloadSource = false) {
+   if (!links || links.length === 0) return { links: [], allResults };
 
-  // Build a map of index → linkEntry for quick lookup
-  const linkMap = new Map();
-  links.forEach((link, idx) => { linkMap.set(link.index, { link, idx }); });
+   // Build a map of index → linkEntry for quick lookup
+   const linkMap = new Map();
+   links.forEach((link, idx) => { linkMap.set(link.index, { link, idx }); });
 
-  // Validate all links in parallel
-  const validations = await Promise.allSettled(
-    links.map(link => validateBandcampLink(link.url))
-  );
+   // Validate all links in parallel
+   const validations = await Promise.allSettled(
+     links.map(link => validateBandcampLink(link.url))
+   );
 
-  const finalLinks = [];
-  const needsReplacement = []; // tracks needing fallback search
+   const finalLinks = [];
+   const needsReplacement = []; // tracks needing fallback search
 
-  for (let i = 0; i < validations.length; i++) {
-    const v = validations[i];
-    const link = links[i];
-    const result = v.status === 'fulfilled' ? v.value : { valid: null, url: link.url };
+   for (let i = 0; i < validations.length; i++) {
+     const v = validations[i];
+     const link = links[i];
+     const result = v.status === 'fulfilled' ? v.value : { valid: null, url: link.url };
 
-    if (result.valid === true) {
-      // Link is good — keep it
-      finalLinks.push(link);
-    } else if (result.valid === false) {
-      // 404 — try to find a replacement via search
-      console.log(`[Background] 🔄 Link 404, searching replacement for "${link.track}"…`);
-      const replacement = await searchBandcampForTrack(link.artist, link.track);
-      if (replacement) {
-        // Validate the replacement too
-        const repValid = await validateBandcampLink(replacement, 5000);
-        if (repValid.valid === true) {
-          const newLink = { ...link, url: replacement, source: 'replaced_404' };
-          finalLinks.push(newLink);
-        } else {
-          needsReplacement.push({ link, reason: 'replacement_also_broken' });
-        }
-      } else {
-        needsReplacement.push({ link, reason: 'no_replacement_found' });
-      }
-    } else {
-      // Network error / timeout — keep link but mark uncertain
-      if (result.status && result.status !== 200 && result.status !== 206) {
-        console.log(`[Background] ⚠ Keeping link despite HTTP ${result.status}: ${link.url}`);
-      }
-      finalLinks.push(link);
+     if (result.valid === true) {
+       // Link is good — keep it
+       finalLinks.push(link);
+     } else if (result.valid === false) {
+       // 404 — try to find a replacement via search
+       console.log(`[Background] 🔄 Link 404, searching replacement for "${link.track}"…`);
+       const replacement = await searchBandcampForTrack(link.artist, link.track);
+       if (replacement) {
+         // Validate the replacement too
+         const repValid = await validateBandcampLink(replacement, 5000);
+         if (repValid.valid === true) {
+           const newLink = { ...link, url: replacement, source: 'replaced_404' };
+           finalLinks.push(newLink);
+         } else {
+           needsReplacement.push({ link, reason: 'replacement_also_broken' });
+         }
+       } else {
+         // No Bandcamp replacement found
+         if (anyDownloadSource) {
+           // Try alternative source (SoundCloud fallback)
+           console.log(`[Background] 🔗 No Bandcamp replacement, trying alternative source for "${link.track}"…`);
+           const altSource = await searchAlternativeSources(link);
+           if (altSource) {
+             finalLinks.push(altSource);
+             console.log(`[Background] ✓ Alternative source found: ${altSource.source}`);
+           } else {
+             needsReplacement.push({ link, reason: 'no_alternative_source' });
+           }
+         } else {
+           needsReplacement.push({ link, reason: 'no_replacement_found' });
+         }
+       }
+     } else {
+       // Network error / timeout — keep link but mark uncertain
+       if (result.status && result.status !== 200 && result.status !== 206) {
+         console.log(`[Background] ⚠ Keeping link despite HTTP ${result.status}: ${link.url}`);
+       }
+       finalLinks.push(link);
+     }
+   }
+
+   // Update allResults: remove invalidated entries, mark replacements
+   for (const orphan of needsReplacement) {
+     const entry = linkMap.get(orphan.link.index);
+     if (entry) {
+       const arIdx = allResults.findIndex(ar => ar.index === orphan.link.index);
+       if (arIdx !== -1) {
+         allResults[arIdx].hasLink = false;
+       }
+     }
+   }
+
+   // Update allResults for replaced links (url changed)
+   for (const link of finalLinks) {
+     const arIdx = allResults.findIndex(ar => ar.index === link.index);
+     if (arIdx !== -1) {
+       if (link.source === 'replaced_404' || link.source === 'soundcloud_fallback') {
+         allResults[arIdx].url = link.url;
+         allResults[arIdx].source = link.source;
+         allResults[arIdx].hasLink = true;
+       }
+     }
+   }
+
+   return { links: finalLinks, allResults };
+}
+
+/**
+ * Search for alternative download sources when Bandcamp link is not available.
+ * Returns SoundCloud track URL as primary fallback (always available).
+ * 
+ * @param {Object} link - Link object with url, track, artist, trackUrl, index
+ * @returns {Promise<Object|null>} - Alternative source link or null
+ */
+async function searchAlternativeSources(link) {
+  if (!link || !link.trackUrl) return null;
+
+  try {
+    // Primary fallback: SoundCloud track URL (always available, user can stream/download)
+    const scUrl = link.trackUrl;
+    if (scUrl && scUrl.includes('soundcloud.com')) {
+      return {
+        url: scUrl,
+        track: link.track,
+        artist: link.artist,
+        playlist: link.playlist || '',
+        index: link.index,
+        trackUrl: scUrl,
+        source: 'soundcloud_fallback'
+      };
     }
+  } catch (error) {
+    console.warn(`[Background] Failed to get alternative source for "${link.track}":`, error.message);
   }
 
-  // Update allResults: remove invalidated entries, mark replacements
-  for (const orphan of needsReplacement) {
-    const entry = linkMap.get(orphan.link.index);
-    if (entry) {
-      const arIdx = allResults.findIndex(ar => ar.index === orphan.link.index);
-      if (arIdx !== -1) {
-        allResults[arIdx].hasLink = false;
-      }
-    }
-  }
-
-  // Update allResults for replaced links (url changed)
-  for (const link of finalLinks) {
-    const arIdx = allResults.findIndex(ar => ar.index === link.index);
-    if (arIdx !== -1 && link.source === 'replaced_404') {
-      allResults[arIdx].url = link.url;
-      allResults[arIdx].source = 'replaced_404';
-    }
-  }
-
-  return { links: finalLinks, allResults };
+  return null;
 }
 
 /**
