@@ -599,6 +599,65 @@ header h1 {
   opacity: 1;
 }
 
+/* Alternative download source (non-Bandcamp) */
+.track-item.alt-source {
+  background: #fff8e1;
+  border-color: #ffcc80;
+  border-left: 3px solid #ff9800;
+}
+.track-item.alt-source:hover {
+  border-color: #ff9800;
+  box-shadow: 0 1px 3px rgba(255, 152, 0, 0.2);
+}
+
+.alt-source-badge {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 700;
+  background: #ff9800;
+  color: #fff;
+  padding: 1px 5px;
+  border-radius: 3px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-left: 4px;
+  vertical-align: middle;
+  line-height: 1.4;
+}
+
+.alt-source-url {
+  display: block;
+  font-size: var(--text-xs);
+  color: #e65100;
+  word-break: break-all;
+  overflow-wrap: break-word;
+  margin-top: 2px;
+  text-decoration: none;
+  transition: color 0.2s ease;
+  line-height: 1.4;
+}
+.alt-source-url:hover {
+  text-decoration: underline;
+  color: #bf360c;
+}
+
+/* Dark mode: alternative source */
+body.dark-mode .track-item.alt-source {
+  background: #2a2210;
+  border-color: #5a3e1a;
+  border-left-color: #ff9800;
+}
+body.dark-mode .alt-source-url {
+  color: #ffcc80;
+}
+body.dark-mode .alt-source-url:hover {
+  color: #ffe0b2;
+}
+body.dark-mode .alt-source-badge {
+  background: #ff9800;
+  color: #1a1a2e;
+}
+
 .track-icon {
   font-size: var(--text-sm);
   min-width: 1.2em;
